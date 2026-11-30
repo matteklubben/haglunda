@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Akt 2: Utflykten norrut</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .golf-green {
+      width: 100%;
+      height: 250px;
+      background: #15803d;
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+      margin: 1rem 0;
+    }
+    .golf-ball {
+      width: 20px;
+      height: 20px;
+      background: #fff;
+      border-radius: 50%;
+      position: absolute;
+      bottom: 20px;
+      left: 50px;
+      transition: all 0.1s ease;
+    }
+    .golf-hole {
+      width: 30px;
+      height: 30px;
+      background: #000;
+      border-radius: 50%;
+      position: absolute;
+      top: 30px;
+      right: 50px;
+      border: 3px solid #facc15;
+    }
+    .candy-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      max-width: 300px;
+      margin: 1rem auto;
+    }
+    .candy-tile {
+      background: #f3f4f6;
+      border: 2px solid #d1d5db;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 1.5rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .candy-tile.selected {
+      border-color: var(--secondary-color);
+      background: #fef3c7;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Akt 2: Utflykten norrut</h2>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width: 33%;"></div></div>
+
+    <!-- DEL 1: Minigolf -->
+    <div id="step1-golf" class="game-step">
+      <h3>Steg 1 av 3: Minigolfbanan</h3>
+      <p>Manövrera golfbollen i hål genom att luta mobilen eller använda pilknapparna nedan för att navigera förbi hindren!</p>
+      <div class="golf-green" id="golfGreen">
+        <div class="golf-hole" id="golfHole"></div>
+        <div class="golf-ball" id="golfBall" style="left: 40px; bottom: 40px;"></div>
+      </div>
+      <div style="margin: 1rem 0;">
+        <button class="btn" onclick="moveGolf('up')">⬆️ Upp</button><br>
+        <button class="btn" onclick="moveGolf('left')">⬅️ Vänster</button>
+        <button class="btn" onclick="moveGolf('right')">Höger ➡️</button><br>
+        <button class="btn" onclick="moveGolf('down')">⬇️ Ner</button>
+      </div>
+      <p id="msg1" style="font-weight: bold;"></p>
+    </div>
+
+    <!-- DEL 2: Karamellkokeriet -->
+    <div id="step2-candy" class="game-step hidden">
+      <h3>Steg 2 av 3: Karamellkokeriet</h3>
+      <p>Samla ihop 3 polkagrisar 🍬 i rad genom att klicka på godisarna för att byta plats!</p>
+      <div class="candy-grid" id="candyGrid">
+        <!-- Genereras via JS -->
+      </div>
+      <p id="msg2" style="font-weight: bold;"></p>
+    </div>
+
+    <!-- DEL 3: Äleklinta Stenkastning -->
+    <div id="step3-aleklinta" class="game-step hidden">
+      <h3>Steg 3 av 3: Stenstekning vid Äleklinta</h3>
+      <p>Kasta macka! Tryck när mätaren är i topp för att få stenen att studsa 5 gånger på raukvågorna.</p>
+      <div class="grill-gauge">
+        <div class="grill-target" style="left: 70%; width: 15%;"></div>
+        <div class="grill-indicator" id="stoneIndicator"></div>
+      </div>
+      <button id="throwStoneBtn" class="btn">Kasta macka!</button>
+      <p id="msg3" style="font-weight: bold; margin-top: 1rem;"></p>
+    </div>
+
+    <!-- SLUT AKT 2 -->
+    <div id="step-complete" class="game-step hidden">
+      <h3 style="color: #047857;">Akt 2 Avklarad!</h3>
+      <p>Utflykten norrut är slutförd och den andra koden är funnen:</p>
+      <div style="font-size: 3rem; font-weight: bold; color: var(--secondary-color); margin: 1.5rem 0;" id="earnedDigit">?</div>
+      <a href="game.html" class="btn">Gå till huvudmenyn</a>
+    </div>
+
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    // Minigolf logik
+    let ballX = 40, ballY = 40;
+    const holeX = 520, holeY = 190; // ungefärliga positioner i px
+    
+    const ballEl = document.getElementById("golfBall");
+
+    function moveGolf(dir) {
+      if (dir === 'up') ballY += 25;
+      if (dir === 'down') ballY -= 25;
+      if (dir === 'left') ballX -= 25;
+      if (dir === 'right') ballX += 25;
+
+      // Gränser
+      if (ballX < 10) ballX = 10;
+      if (ballX > 560) ballX = 560;
+      if (ballY < 10) ballY = 10;
+      if (ballY > 210) ballY = 210;
+
+      ballEl.style.left = ballX + "px";
+      ballEl.style.bottom = ballY + "px";
+
+      // Kontrollera om nära hål
+      if (Math.abs(ballX - 520) < 25 && Math.abs(ballY - 180) < 25) {
+        document.getElementById("msg1").innerHTML = "<span style='color: #047857;'>Hål i ett! Går vidare till Karamellkokeriet...</span>";
+        setTimeout(transitionToCandy, 1200);
+      }
+    }
+
+    function transitionToCandy() {
+      document.getElementById("step1-golf").classList.add("hidden");
+      document.getElementById("step2-candy").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "66%";
+      initCandyGame();
+    }
+
+    // Karamellkokeriet logik
+    const candies = ["🍬", "🍭", "🍫", "🍬", "🍭", "🍬", "🍫", "🍭"];
+    let candyState = [...candies].sort(() => 0.5 - Math.random());
+    let selectedCandyIdx = null;
+
+    function initCandyGame() {
+      const grid = document.getElementById("candyGrid");
+      grid.innerHTML = "";
+      candyState.forEach((candy, idx) => {
+        const tile = document.createElement("div");
+        tile.className = "candy-tile";
+        tile.innerText = candy;
+        tile.addEventListener("click", () => selectCandy(idx, tile));
+        grid.appendChild(tile);
+      });
+    }
+
+    function selectCandy(idx, tile) {
+      if (selectedCandyIdx === null) {
+        selectedCandyIdx = idx;
+        tile.classList.add("selected");
+      } else {
+        // Byt plats
+        let temp = candyState[selectedCandyIdx];
+        candyState[selectedCandyIdx] = candyState[idx];
+        candyState[idx] = temp;
+        selectedCandyIdx = null;
+        initCandyGame();
+
+        // Kolla om 3 polkagrisar i rad (index 0,1,2 eller liknande)
+        if (candyState[0] === "🍬" && candyState[1] === "🍬" && candyState[2] === "🍬") {
+          document.getElementById("msg2").innerHTML = "<span style='color: #047857;'>Påsen fylld med polkagrisar! Vidare till Äleklinta...</span>";
+          setTimeout(transitionToAleklinta, 1200);
+        }
+      }
+    }
+
+    function transitionToAleklinta() {
+      document.getElementById("step2-candy").classList.add("hidden");
+      document.getElementById("step3-aleklinta").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "90%";
+      startStoneAnimation();
+    }
+
+    // Äleklinta mätare
+    const stoneIndicator = document.getElementById("stoneIndicator");
+    const throwStoneBtn = document.getElementById("throwStoneBtn");
+    let stonePos = 0;
+    let stoneDir = 3;
+    let stoneInterval;
+
+    function startStoneAnimation() {
+      stoneInterval = setInterval(() => {
+        stonePos += stoneDir;
+        if (stonePos > 95 || stonePos < 0) stoneDir *= -1;
+        stoneIndicator.style.left = stonePos + "%";
+      }, 15);
+    }
+
+    throwStoneBtn.addEventListener("click", () => {
+      clearInterval(stoneInterval);
+      if (stonePos >= 70 && stonePos <= 85) {
+        document.getElementById("msg3").innerHTML = "<span style='color: #047857;'>5 perfekta studs på vågorna! Akt 2 klar!</span>";
+        setTimeout(finishChain2, 1000);
+      } else {
+        document.getElementById("msg3").innerHTML = "<span style='color: #b91c1c;'>Stenen sjönk direkt! Försök igen.</span>";
+        setTimeout(() => {
+          stonePos = 0;
+          startStoneAnimation();
+          document.getElementById("msg3").innerText = "";
+        }, 1200);
+      }
+    });
+
+    function finishChain2() {
+      document.getElementById("step3-aleklinta").classList.add("hidden");
+      document.getElementById("step-complete").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "100%";
+      
+      const digit = GAME_CONFIG.secretDigits.chain2;
+      document.getElementById("earnedDigit").innerText = digit;
+
+      const progress = JSON.parse(localStorage.getItem("olands_game_progress") || "{}");
+      progress.chain2Done = true;
+      localStorage.setItem("olands_game_progress", JSON.stringify(progress));
+    }
+  </script>
+</body>
+</html>

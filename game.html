@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ölandsspelet - Välj Kedja</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Ölandsklassikern</h1>
+    <p>Klara de tre kedjorna för att samla ihop alla tre siffror till slutkoden!</p>
+    
+    <div style="margin: 2rem 0;">
+      <div id="chain1-card" style="background: #f0fdf4; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border: 2px solid #bbf7d0;">
+        <h3>Akt 1: Stugan & Trädgården</h3>
+        <p>Kurragömma, Kubb-flipp och Grillen</p>
+        <p id="status-chain1"><b>Status:</b> Ej klar</p>
+        <a href="chain1.html" class="btn" id="btn-chain1">Spela Akt 1</a>
+      </div>
+
+      <div id="chain2-card" style="background: #fefce8; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border: 2px solid #fef08a;">
+        <h3>Akt 2: Utflykten norrut</h3>
+        <p>Minigolf, Karamellkokeriet & Äleklinta-stenkast</p>
+        <p id="status-chain2"><b>Status:</b> Ej klar</p>
+        <a href="chain2.html" class="btn" id="btn-chain2">Spela Akt 2</a>
+      </div>
+
+      <div id="chain3-card" style="background: #fdf2f8; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border: 2px solid #fbcfe8;">
+        <h3>Akt 3: Kvällsmaten & Kroppkakorna</h3>
+        <p>Ingredienser, Kastrullbalans & 20 Kroppkakefrågor</p>
+        <p id="status-chain3"><b>Status:</b> Ej klar</p>
+        <a href="chain3.html" class="btn" id="btn-chain3">Spela Akt 3</a>
+      </div>
+    </div>
+
+    <!-- Slutkod / Valv -->
+    <div style="background: #e0f2fe; padding: 1.5rem; border-radius: 8px; border: 2px solid #bae6fd; margin-top: 2rem;">
+      <h3>Slutkod / Ölandsvalvet</h3>
+      <div id="code-display" style="font-size: 2rem; font-weight: bold; letter-spacing: 0.5rem; margin: 1rem 0;">
+        _ - _ - _
+      </div>
+      <p id="code-message">Klara alla tre akter för att se hela koden!</p>
+    </div>
+
+    <div style="margin-top: 2rem;">
+      <a href="index.html" class="btn btn-secondary">Tillbaka till start</a>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // Läs in sparad data
+      const progress = JSON.parse(localStorage.getItem("olands_game_progress") || "{}");
+      
+      let s1 = progress.chain1Done ? GAME_CONFIG.secretDigits.chain1 : "_";
+      let s2 = progress.chain2Done ? GAME_CONFIG.secretDigits.chain2 : "_";
+      let s3 = progress.chain3Done ? GAME_CONFIG.secretDigits.chain3 : "_";
+
+      document.getElementById("code-display").innerText = `${s1} - ${s2} - ${s3}`;
+
+      if (progress.chain1Done) {
+        document.getElementById("status-chain1").innerHTML = `<b>Status:</b> KLAR! (Siffra: ${GAME_CONFIG.secretDigits.chain1})`;
+        document.getElementById("btn-chain1").innerText = "Spela igen";
+      }
+      if (progress.chain2Done) {
+        document.getElementById("status-chain2").innerHTML = `<b>Status:</b> KLAR! (Siffra: ${GAME_CONFIG.secretDigits.chain2})`;
+        document.getElementById("btn-chain2").innerText = "Spela igen";
+      }
+      if (progress.chain3Done) {
+        document.getElementById("status-chain3").innerHTML = `<b>Status:</b> KLAR! (Siffra: ${GAME_CONFIG.secretDigits.chain3})`;
+        document.getElementById("btn-chain3").innerText = "Spela igen";
+      }
+
+      if (progress.chain1Done && progress.chain2Done && progress.chain3Done) {
+        document.getElementById("code-message").innerHTML = "<b style='color: #047857;'>Grattis! Du har knäckt hela Ölandskoden! Stugan är erövrad!</b>";
+      }
+    });
+  </script>
+</body>
+</html>

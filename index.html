@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ölandsspelet - Stugan i Haglunda</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    video {
+      width: 100%;
+      max-height: 350px;
+      border-radius: 8px;
+      background: #000;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Stugan i Haglunda – Äventyret</h1>
+    <p>Ett interaktivt Ölandspussel i tre kedjor fyllt av sommarminnen!</p>
+    
+    <!-- Introvideo -->
+    <div id="video-container">
+      <video id="introVideo" controls autoplay muted playsinline>
+        <source src="intro.mp4" type="video/mp4">
+        Din webbläsare stöder inte videotaggen.
+      </video>
+    </div>
+
+    <div id="menu-container">
+      <!-- Dynamiska knappar beroende på om sparad framsteg finns -->
+      <div id="start-buttons">
+        <!-- Fylls i via JS -->
+      </div>
+    </div>
+    
+    <p style="font-size: 0.85rem; color: #6b7280; margin-top: 2rem;">
+      Tips: Dina framsteg sparas automatiskt i webbläsaren.
+    </p>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const startButtonsDiv = document.getElementById("start-buttons");
+      const savedState = localStorage.getItem("olands_game_progress");
+
+      if (savedState) {
+        // Om spelaren redan har påbörjat spelet
+        startButtonsDiv.innerHTML = `
+          <a href="game.html" class="btn btn-secondary">Fortsätt spel</a>
+          <button id="resetBtn" class="btn btn-danger">Börja om från början</button>
+        `;
+        
+        document.getElementById("resetBtn").addEventListener("click", () => {
+          if (confirm("Är du säker på att du vill börja om? Alla sparade siffror rensas.")) {
+            localStorage.removeItem("olands_game_progress");
+            location.reload();
+          }
+        });
+      } else {
+        // Nytt spel
+        startButtonsDiv.innerHTML = `
+          <a href="game.html" class="btn">Starta äventyret</a>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>

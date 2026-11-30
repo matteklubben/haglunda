@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Akt 1: Stugan & Trädgården</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .map-container {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      margin: 1rem 0;
+    }
+    .map-container img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+    }
+    .hotspot {
+      position: absolute;
+      cursor: pointer;
+      border: 2px dashed transparent;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      width: 45px;
+      height: 45px;
+    }
+    .hotspot:hover {
+      border-color: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .kubb-box {
+      background: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      padding: 1.5rem;
+      border-radius: 8px;
+      margin: 1rem 0;
+      position: relative;
+      height: 150px;
+    }
+    .kubb-pin {
+      width: 20px;
+      height: 60px;
+      background: #b45309;
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: transform 0.6s ease, bottom 0.6s ease;
+    }
+    .target-kubb {
+      width: 15px;
+      height: 50px;
+      background: #78350f;
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 3px;
+    }
+    .grill-gauge {
+      width: 100%;
+      height: 30px;
+      background: #e2e8f0;
+      border-radius: 15px;
+      position: relative;
+      overflow: hidden;
+      margin: 1rem 0;
+    }
+    .grill-indicator {
+      width: 20px;
+      height: 100%;
+      background: #ef4444;
+      position: absolute;
+      left: 0;
+      transition: left 0.1s linear;
+    }
+    .grill-target {
+      position: absolute;
+      left: 60%;
+      width: 20%;
+      height: 100%;
+      background: rgba(16, 185, 129, 0.4);
+      border-left: 2px solid #059669;
+      border-right: 2px solid #059669;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Akt 1: Stugan & Trädgården</h2>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width: 33%;"></div></div>
+    
+    <!-- DEL 1: Kurragömma -->
+    <div id="step1-kurragomma" class="game-step">
+      <h3>Steg 1 av 3: Kurragömma på tomten</h3>
+      <p>Någon har gömt sig på stugtomten! Klicka runt på kartan för att hitta alla <b>3 dolda personer</b> innan tiden tar slut.</p>
+      <p>Tid kvar: <span id="timer" style="font-weight:bold; color:#b91c1c;">25</span> s | Hittade: <span id="foundCount">0</span> / 3</p>
+      
+      <div class="map-container" id="mapContainer">
+        <img src="karta.jpeg" alt="Stugans karta">
+        <!-- Hotspots baserat på kartgömma-referensen (procentuella koordinater) -->
+        <div class="hotspot" style="top: 22%; left: 33%;" data-hiding="true"></div> <!-- Lada tak -->
+        <div class="hotspot" style="top: 35%; left: 81%;" data-hiding="false"></div>
+        <div class="hotspot" style="top: 75%; left: 27%;" data-hiding="false"></div>
+        <div class="hotspot" style="top: 48%; left: 59%;" data-hiding="true"></div> <!-- Stora trädet -->
+        <div class="hotspot" style="top: 25%; left: 71%;" data-hiding="true"></div> <!-- Träd nordost -->
+        <div class="hotspot" style="top: 60%; left: 63%;" data-hiding="false"></div>
+      </div>
+      <div id="msg1" style="margin-top: 1rem; font-weight: bold;"></div>
+    </div>
+
+    <!-- DEL 2: Kubb-flippen -->
+    <div id="step2-kubb" class="game-step hidden">
+      <h3>Steg 2 av 3: Kubb-flippen</h3>
+      <p>Dra i eller klicka på kastpinnen för att "flippa" iväg den och välta kungakubben!</p>
+      <div class="kubb-box" id="kubbBox">
+        <div class="target-kubb" id="targetKubb"></div>
+        <div class="kubb-pin" id="kubbPin" title="Klicka för att kasta!"></div>
+      </div>
+      <button id="throwBtn" class="btn">Kasta kastpinnen!</button>
+      <p id="msg2" style="margin-top: 1rem; font-weight: bold;"></p>
+    </div>
+
+    <!-- DEL 3: Grillen -->
+    <div id="step3-grill" class="game-step hidden">
+      <h3>Steg 3 av 3: Få till rätt glöd på grillen</h3>
+      <p>Tryck på knappen när mätindikatorn är inne i den gröna zonen för att få perfekt glöd!</p>
+      <div class="grill-gauge">
+        <div class="grill-target"></div>
+        <div class="grill-indicator" id="grillIndicator"></div>
+      </div>
+      <button id="stopGrillBtn" class="btn">Stoppa fläkten / Sätt glöd!</button>
+      <p id="msg3" style="margin-top: 1rem; font-weight: bold;"></p>
+    </div>
+
+    <!-- DEL 4: Avslutning / Siffra 1 -->
+    <div id="step-complete" class="game-step hidden">
+      <h3 style="color: #047857;">Akt 1 Avklarad!</h3>
+      <p>Du har klarat alla utmaningar på stugtomten och hittat den första koden:</p>
+      <div style="font-size: 3rem; font-weight: bold; color: var(--secondary-color); margin: 1.5rem 0;" id="earnedDigit">?</div>
+      <p>Denna siffra har sparats i ditt valv.</p>
+      <a href="game.html" class="btn">Gå till huvudmenyn</a>
+    </div>
+
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    // Logik för Akt 1
+    let found = 0;
+    let timeLeft = 25;
+    let timerInterval;
+
+    // Kurragömma
+    const timerEl = document.getElementById("timer");
+    const foundCountEl = document.getElementById("foundCount");
+    const hotspots = document.querySelectorAll(".hotspot");
+    
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerEl.innerText = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          alert("Tiden tog slut! Försök igen.");
+          location.reload();
+        }
+      }, 1000);
+    }
+    startTimer();
+
+    // Slumpa ut vilka 3 hotspots som är aktiva gömställen
+    const hidingSpots = Array.from(hotspots).filter(h => h.getAttribute("data-hiding") === "true");
+    // Välj 3 slumpmässiga
+    const activeHiders = hidingSpots.sort(() => 0.5 - Math.random()).slice(0, 3);
+
+    hotspots.forEach(spot => {
+      spot.addEventListener("click", () => {
+        if (spot.classList.contains("checked")) return;
+        spot.classList.add("checked");
+        
+        if (activeHiders.includes(spot)) {
+          found++;
+          foundCountEl.innerText = found;
+          spot.style.background = "rgba(16, 185, 129, 0.5)";
+          spot.style.borderColor = "#059669";
+          if (found === 3) {
+            clearInterval(timerInterval);
+            document.getElementById("msg1.5")?.remove();
+            document.getElementById("msg1").innerHTML = "<span style='color: #047857;'>Härligt! Alla hittade! Går vidare till Kubb...</span>";
+            setTimeout(transitionToKubb, 1200);
+          }
+        } else {
+          spot.style.background = "rgba(239, 68, 68, 0.4)";
+          spot.style.borderColor = "#dc2626";
+          document.getElementById("msg1").innerHTML = "<span style='color: #b91c1c;'>Tomt här! Leta vidare...</span>";
+        }
+      });
+    });
+
+    function transitionToKubb() {
+      document.getElementById("step1-kurragomma").classList.add("hidden");
+      document.getElementById("step2-kubb").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "66%";
+    }
+
+    // Kubb-flipp logik
+    const kubbPin = document.getElementById("kubbPin");
+    const throwBtn = document.getElementById("throwBtn");
+    let thrown = false;
+
+    throwBtn.addEventListener("click", () => {
+      if (thrown) return;
+      thrown = true;
+      kubbPin.style.bottom = "110px";
+      kubbPin.style.transform = "translateX(-50%) rotate(360deg)";
+      
+      setTimeout(() => {
+        document.getElementById("msg2").innerHTML = "<span style='color: #047857;'>Klockren träff på Kungen! Går vidare till grillen...</span>";
+        setTimeout(transitionToGrill, 1200);
+      }, 800);
+    });
+
+    function transitionToGrill() {
+      document.getElementById("step2-kubb").classList.add("hidden");
+      document.getElementById("step3-grill").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "90%";
+      startGrillAnimation();
+    }
+
+    // Grill-mätare logik
+    const grillIndicator = document.getElementById("grillIndicator");
+    const stopGrillBtn = document.getElementById("stopGrillBtn");
+    let grillPos = 0;
+    let grillDir = 2.5;
+    let grillInterval;
+
+    function startGrillAnimation() {
+      grillInterval = setInterval(() => {
+        grillPos += grillDir;
+        if (grillPos > 90 || grillPos < 0) grillDir *= -1;
+        grillIndicator.style.left = grillPos + "%";
+      }, 20);
+    }
+
+    stopGrillBtn.addEventListener("click", () => {
+      clearInterval(grillInterval);
+      // Grön zon är mellan 60% och 80%
+      if (grillPos >= 60 && grillPos <= 80) {
+        document.getElementById("msg3").innerHTML = "<span style='color: #047857;'>Perfekt glöd! Akt 1 klar!</span>";
+        setTimeout(finishChain1, 1000);
+      } else {
+        document.getElementById("msg3").innerHTML = "<span style='color: #b91c1c;'>Fel temperatur (för varmt eller kallt)! Försök igen.</span>";
+        setTimeout(() => {
+          grillPos = 0;
+          startGrillAnimation();
+          document.getElementById("msg3").innerText = "";
+        }, 1200);
+      }
+    });
+
+    function finishChain1() {
+      document.getElementById("step3-grill").classList.add("hidden");
+      document.getElementById("step-complete").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "100%";
+      
+      const digit = GAME_CONFIG.secretDigits.chain1;
+      document.getElementById("earnedDigit").innerText = digit;
+
+      // Spara i localStorage
+      const progress = JSON.parse(localStorage.getItem("olands_game_progress") || "{}");
+      progress.chain1Done = true;
+      localStorage.setItem("olands_game_progress", JSON.stringify(progress));
+    }
+  </script>
+</body>
+</html>

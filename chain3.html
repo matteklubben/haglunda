@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Akt 3: Kvällsmaten & Kroppkakorna</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .quiz-box {
+      background: #fffbeb;
+      border: 2px solid #fde68a;
+      padding: 1.5rem;
+      border-radius: 8px;
+      margin: 1rem 0;
+      text-align: left;
+    }
+    .quiz-options button {
+      display: block;
+      width: 100%;
+      margin: 0.5rem 0;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      text-align: left;
+      padding: 0.75rem;
+    }
+    .quiz-options button:hover {
+      background: #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Akt 3: Kvällsmaten & Kroppkakorna</h2>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width: 33%;"></div></div>
+
+    <!-- DEL 1: Ingrediensjakten -->
+    <div id="step1-ingredients" class="game-step">
+      <h3>Steg 1 av 3: Ingrediensjakten</h3>
+      <p>Klicka på de rätta kroppkakeingredienserna som hör hemma i grytan (undvik felaktiga!):</p>
+      <div id="ingredientGrid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 1rem 0;">
+        <button class="btn btn-secondary" onclick="checkIngredient('potatis', true)">🥔 Riven potatis</button>
+        <button class="btn btn-secondary" onclick="checkIngredient('ketchup', false)">🍅 Ketchup</button>
+        <button class="btn btn-secondary" onclick="checkIngredient('fläsk', true)">🥓 Rimmat fläsk</button>
+        <button class="btn btn-secondary" onclick="checkIngredient('ananas', false)">🍍 Ananas</button>
+      </div>
+      <p id="msg1" style="font-weight: bold;"></p>
+    </div>
+
+    <!-- DEL 2: Koka utan att spricka -->
+    <div id="step2-boil" class="game-step hidden">
+      <h3>Steg 2 av 3: Koka utan att spricka</h3>
+      <p>Håll kastrullen i rätt temperaturspann genom att trycka på knappen när mätaren rör sig!</p>
+      <div class="grill-gauge">
+        <div class="grill-target" style="left: 40%; width: 25%;"></div>
+        <div class="grill-indicator" id="boilIndicator"></div>
+      </div>
+      <button id="boilBtn" class="btn">Reglera värme / Ligg kvar i gröna zonen!</button>
+      <p id="msg2" style="font-weight: bold; margin-top: 1rem;"></p>
+    </div>
+
+    <!-- DEL 3: Kroppkake-examen (20 frågor) -->
+    <div id="step3-quiz" class="game-step hidden">
+      <h3>Steg 3 av 3: Kroppkake-examen</h3>
+      <p>Klara alla <span id="qCountText">20</span> frågor i rad utan fel! Om du svarar fel visas det rätta svaret och du får börja om från fråga 1.</p>
+      
+      <div class="quiz-box">
+        <p id="questionProgress" style="font-size: 0.9rem; color: #b45309; font-weight: bold;">Fråga 1 av 20</p>
+        <h4 id="questionTitle" style="margin-top: 0.5rem;">Frågetext här</h4>
+        <div class="quiz-options" id="quizOptions">
+          <!-- Alternativ -->
+        </div>
+      </div>
+      <p id="quizFeedback" style="font-weight: bold; min-height: 24px;"></p>
+    </div>
+
+    <!-- SLUT AKT 3 -->
+    <div id="step-complete" class="game-step hidden">
+      <h3 style="color: #047857;">Akt 3 Avklarad!</h3>
+      <p>Mästare på kroppkakor! Den sista siffran i koden är:</p>
+      <div style="font-size: 3rem; font-weight: bold; color: var(--secondary-color); margin: 1.5rem 0;" id="earnedDigit">?</div>
+      <a href="game.html" class="btn">Till huvudmenyn & Valvet</a>
+    </div>
+
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    // Ingrediensjakt
+    let correctFound = 0;
+    function checkIngredient(item, isCorrect) {
+      if (isCorrect) {
+        document.getElementById("msg1").innerHTML = "<span style='color: #047857;'>Rätt ingrediens tillagd i smeten!</span>";
+        correctFound++;
+        if (correctFound >= 2) {
+          setTimeout(transitionToBoil, 1000);
+        }
+      } else {
+        document.getElementById("msg1").innerHTML = "<span style='color: #b91c1c;'>Fel! Det har inte med kroppkakor att göra!</span>";
+      }
+    }
+
+    function transitionToBoil() {
+      document.getElementById("step1-ingredients").classList.add("hidden");
+      document.getElementById("step2-boil").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "66%";
+      startBoilAnimation();
+    }
+
+    // Kastrullmätare
+    const boilIndicator = document.getElementById("boilIndicator");
+    const boilBtn = document.getElementById("boilBtn");
+    let boilPos = 10;
+    let boilDir = 2;
+    let boilInterval;
+    let stableTime = 0;
+
+    function startBoilAnimation() {
+      boilInterval = setInterval(() => {
+        boilPos += boilDir;
+        if (boilPos > 90 || boilPos < 0) boilDir *= -1;
+        boilIndicator.style.left = boilPos + "%";
+      }, 25);
+    }
+
+    boilBtn.addEventListener("click", () => {
+      if (boilPos >= 40 && boilPos <= 65) {
+        stableTime++;
+        document.getElementById("msg2").innerHTML = `<span style='color: #047857;'>Stabil sjudning! (${stableTime}/3)</span>`;
+        if (stableTime >= 3) {
+          clearInterval(boilInterval);
+          setTimeout(transitionToQuiz, 1000);
+        }
+      } else {
+        stableTime = 0;
+        document.getElementById("msg2").innerHTML = "<span style='color: #b91c1c;'>För varmt eller kallt! Kastrullen riskerar att spricka!</span>";
+      }
+    });
+
+    function transitionToQuiz() {
+      document.getElementById("step2-boil").classList.add("hidden");
+      document.getElementById("step3-quiz").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "90%";
+      loadQuestion();
+    }
+
+    // De 20 Kroppkakefrågorna (med fast ordning och inbyggda rätta svar)
+    const kroppkakeQuestions = [
+      { q: "Vilken potatissort rekommenderas traditionellt till äkta öländska kroppkakor?", options: ["Fast potatis", "Mjölig potatis", "Färskpotatis", "Sötpotatis"], correct: 1 },
+      { q: "Vad är det huvudsakliga fettet i fläsket som används till fyllningen?", options: ["Smör", "Fläskflott", "Rimmat sidfläsk", "Olivolja"], correct: 2 },
+      { q: "Vilken krydda är ett absolut måste i det malda fläsket?", options: ["Kryddpeppar", "Kanel", "Koriander", "Curry"], correct: 0 },
+      { q: "Hur ska konsistensen vara på den råa potatissmeten?", options: ["Helt rinnig", "Fast och urvriden i tygpåse", "Vispad som grädde", "Grynig som ris"], correct: 1 },
+      { q: "Serveras kroppkakor traditionellt med rårörda lingon eller ...?", options: ["Gräddfil", "Smör och mjölk", "Knäck", "Vaniljsås"], correct: 1 },
+      { q: "Vilken by på Öland är känd för sitt årliga kroppkakskalas?", options: ["Köpingsvik", "Löttorp", "Kroppkakebyn / Mellbössa", "Böda"], correct: 2 },
+      { q: "Vad gör man med kokpotatisen i degen?", options: ["Slänger den", "Blandar den pressad med den råa potatisen", "Äter den separat", "Gör mos av den"], correct: 1 },
+      { q: "Vilken färg har det kokta fläsket inuti en perfekt kroppkaka?", options: ["Rosa", "Lätt gråbrunt", "Neonrött", "Helt vitt"], correct: 1 },
+      { q: "Ungefär hur länge ska kroppkakorna koka i saltat vatten?", options: ["5 minuter", "30-45 minuter", "3 timmar", "10 minuter"], correct: 1 },
+      { q: "Vad kallas redskapet man traditionellt pressar ur vätskan ur den rivna potatisen med?", options: ["Potatispress", "Kroppkakspåse / tygpåse", "Durkslag", "Visp"], correct: 1 },
+      { q: "Vad brukar man dricka till kroppkakor enligt den öländska matkulturen?", options: ["Kall mjölk", "Champagne", "Rött vin", "Varm choklad"], correct: 0 },
+      { q: "Vilket mjöl används för att binda ihop smeten?", options: ["Vetemjöl", "Rågmjöl", "Kornmjöl", "Bovetemjöl"], correct: 0 },
+      { q: "Vad händer om vattnet kokar för häftigt under kokningen?", options: ["Kroppkakorna blir godare", "Kroppkakorna kokar sönder / spricker", "Inget alls", "De blir gröna"], correct: 1 },
+      { q: "Hur stor bör en traditionell kroppkaka vara?", options: ["Som en ärta", "Som en golfboll", "Som en stor mandarin / knytnäve", "Som en fotboll"], correct: 2 },
+      { q: "Vilken löktyp steker man med fläsket till fyllningen?", options: ["Gul lök", "Purjolök", "Rödlök", "Vitlök"], correct: 0 },
+      { q: "Vad är skillnaden på öländska och småländska kroppkakor?", options: ["Ingen skillnad", "Öländska har enbart rå potatis, småländska har även kokt potatis", "Småländska innehåller köttfärs", "Öländska steks i ugn"], correct: 1 },
+      { q: "När äter man traditionellt kroppkakor på Öland?", options: ["Endast på julafton", "Torsdagar (traditionell husmanskostdag)", "Bara på midsommar", "Endast vid nyår"], correct: 1 },
+      { q: "Vad tillsätts i kokvattnet för att ge rätt smak och stadga?", options: ["Salt", "Socker", "Ättika", "Buljong"], correct: 0 },
+      { q: "Varför kramar man ur potatisen ordentligt?", options: ["För att få bort stärkelse som gör smeten lös", "För att den ska bli varm", "För att färga den", "Ingen anledning"], correct: 0 },
+      { q: "När kroppkakorna är färdigkokta och flyter upp, vad gör man då?", options: ["Låter dem koka 10 minuter till", "Tar upp dem direkt med hålslev", "Stänger av plattan och väntar", "Häller av allt vatten"], correct: 1 }
+    ];
+
+    let currentQ = 0;
+
+    function loadQuestion() {
+      if (currentQ >= kroppkakeQuestions.length) {
+        finishChain3();
+        return;
+      }
+      const qData = kroppkakeQuestions[currentQ];
+      document.getElementById("questionProgress").innerText = `Fråga ${currentQ + 1} av 20`;
+      document.getElementById("questionTitle").innerText = qData.q;
+      
+      const optionsDiv = document.getElementById("quizOptions");
+      optionsDiv.innerHTML = "";
+      
+      qData.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = opt;
+        btn.addEventListener("click", () => answerQuiz(idx, qData.correct));
+        optionsDiv.appendChild(btn);
+      });
+    }
+
+    function answerQuiz(selected, correct) {
+      if (selected === correct) {
+        document.getElementById("quizFeedback").innerHTML = "<span style='color: #047857;'>Rätt svar! Nästa fråga...</span>";
+        currentQ++;
+        setTimeout(() => {
+          document.getElementById("quizFeedback").innerText = "";
+          loadQuestion();
+        }, 600);
+      } else {
+        document.getElementById("quizFeedback").innerHTML = `<span style='color: #b91c1c;'>Fel svar! Rätt svar var: "${kroppkakeQuestions[currentQ].options[correct]}". Börjar om från fråga 1!</span>`;
+        currentQ = 0;
+        setTimeout(() => {
+          document.getElementById("quizFeedback").innerText = "";
+          loadQuestion();
+        }, 2000);
+      }
+    }
+
+    function finishChain3() {
+      document.getElementById("step3-quiz").classList.add("hidden");
+      document.getElementById("step-complete").classList.remove("hidden");
+      document.getElementById("progressFill").style.width = "100%";
+      
+      const digit = GAME_CONFIG.secretDigits.chain3;
+      document.getElementById("earnedDigit").innerText = digit;
+
+      const progress = JSON.parse(localStorage.getItem("olands_game_progress") || "{}");
+      progress.chain3Done = true;
+      localStorage.setItem("olands_game_progress", JSON.stringify(progress));
+    }
+  </script>
+</body>
+</html>
