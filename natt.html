@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alvtomtens Nattäventyr</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020308;
+            font-family: 'Fredoka', sans-serif;
+            touch-action: none;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #020308;
+        }
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+        }
+        /* Virtuell joystick */
+        #joystick-zone {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 118px;
+            height: 118px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 224, 130, 0.14) 0%, rgba(15, 23, 42, 0.55) 75%);
+            border: 2px solid rgba(255, 213, 102, 0.45);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(255, 213, 102, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            touch-action: none;
+        }
+        #joystick-knob {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ffe58f, #d48806);
+            border: 2px solid #fff3c4;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 200, 80, 0.45);
+            pointer-events: none;
+            transition: transform 0.04s linear;
+        }
+        @media (min-width: 900px) {
+            #joystick-zone {
+                opacity: 0.6;
+            }
+            #joystick-zone:hover {
+                opacity: 1;
+            }
+        }
+        .hud-pill {
+            background: rgba(8, 12, 24, 0.78);
+            backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 213, 102, 0.35);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Huvudcanvas där spelet ritas i 1200x900 och skalas responsivt -->
+    <canvas id="game-canvas" width="1200" height="900"></canvas>
+
+    <!-- Kompakt HUD längst upp -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="hud-pill rounded-2xl px-3.5 py-2 flex items-center gap-2.5 text-amber-50">
+            <span id="mission-icon" class="text-xl">🔑</span>
+            <div class="leading-tight">
+                <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-semibold">Uppdrag</div>
+                <div id="mission-text" class="text-sm sm:text-base font-bold">Hitta nyckeln 🔑</div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div id="key-badge" class="hud-pill rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-400">
+                <span id="key-badge-icon" class="opacity-40 grayscale">🔑</span>
+                <span id="key-badge-text">Ingen nyckel</span>
+            </div>
+            <button id="btn-sound" title="Ljud på/av" class="hud-pill rounded-2xl w-10 h-10 flex items-center justify-center text-lg text-amber-200 hover:bg-slate-800/80 active:scale-95 transition">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Virtuell joystick för mobil/touch -->
+    <div id="joystick-zone" aria-label="Styrspak">
+        <div id="joystick-knob"></div>
+    </div>
+
+    <!-- Vinst-overlay -->
+    <div id="win-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-slate-900/95 border-2 border-amber-400/70 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl">
+            <div class="text-5xl mb-3">🏡✨</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-200 mb-2">
+                Grattis!
+            </h2>
+            <p class="text-amber-50/90 text-base sm:text-lg mb-6">
+                Alvtomten kom in i huset!
+            </p>
+            <button id="btn-replay" class="w-full py-3.5 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-bold text-lg shadow-lg active:scale-95 transition">
+                🔄 Spela igen
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    /* =========================================
+       1. KONSTANTER & VÄRLDSDIMENSIONER
+       ========================================= */
+    const WORLD_W = 1200;
+    const WORLD_H = 900;
+
+    // Startposition i övre vänstra hörnet (öppen yta på vägen/gräset, fri från murar)
+    const START_POS = { x: 115, y: 105 };
+    const KEY_POS   = { x: 305, y: 800, r: 24 };
+    const DOOR_POS  = { x: 530, y: 385, r: 28 };
+
+    const PLAYER_RADIUS = 14;
+    const PLAYER_SPEED  = 175; // pixlar per sekund i 1200x900-koordinater
+
+    // Yttre gränser
+    const BOUNDS = { minX: 40, maxX: 1160, minY: 40, maxY: 860 };
+
+    // Solida rektanglar (byggnader)
+    const RECT_OBSTACLES = [
+        // Övre vänstra vit/grå ladan
+        { x: 340, y: 120, w: 200, h: 100 },
+        // Mellersta vänstra bruna boden
+        { x: 240, y: 355, w: 125, h: 130 },
+        // Lilla röda lekstugan/boden längst till vänster
+        { x: 150, y: 520, w: 65, h: 75 },
+        // Huvudhusets nedre vinge
+        { x: 420, y: 400, w: 205, h: 125 },
+        // Huvudhusets övre vertikala vinge
+        { x: 545, y: 260, w: 70, h: 160 }
+    ];
+
+    // Tjocka linjesegment (stenmurar)
+    const WALL_SEGMENTS = [
+        // Övre mur från ladan mot övre högra hörnet
+        { x1: 540, y1: 130, x2: 870, y2: 50,  thickness: 14 },
+        // Övre vänstra mur från ladan till bruna boden
+        { x1: 340, y1: 160, x2: 220, y2: 230, thickness: 14 },
+        { x1: 220, y1: 230, x2: 255, y2: 360, thickness: 14 },
+        // Vänstra muren från grinden neråt höger
+        { x1: 100, y1: 560, x2: 290, y2: 860, thickness: 14 },
+        // Högra muren neråt
+        { x1: 930, y1: 50,  x2: 1080, y2: 560, thickness: 14 }
+    ];
+
+    /* =========================================
+       2. CANVAS & OFFSCREEN LJUSMASK
+       ========================================= */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Offscreen-canvas för mörker + lyktljus (Fog of War)
+    const fogCanvas = document.createElement('canvas');
+    fogCanvas.width = WORLD_W;
+    fogCanvas.height = WORLD_H;
+    const fogCtx = fogCanvas.getContext('2d');
+
+    // Ladda karta.jpeg med snygg reservbakgrund om bilden saknas
+    const mapImg = new Image();
+    let mapLoaded = false;
+    mapImg.onload = () => { mapLoaded = true; };
+    mapImg.onerror = () => { mapLoaded = false; };
+    mapImg.src = 'karta.jpeg';
+
+    function drawFallbackMap(c) {
+        // Grön nattlig trädgård som reserv
+        c.fillStyle = '#2d4c2b';
+        c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        // Grusvägar / stigar
+        c.strokeStyle = '#6c5f4c';
+        c.lineWidth = 42;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(280, 0);
+        c.quadraticCurveTo(140, 300, 90, 560);
+        c.quadraticCurveTo(120, 740, 160, 900);
+        c.stroke();
+
+        // Byggnader
+        c.fillStyle = '#7a8086';
+        c.fillRect(340, 120, 200, 100);
+        c.fillStyle = '#5c4028';
+        c.fillRect(240, 355, 125, 130);
+        c.fillStyle = '#8b2c2c';
+        c.fillRect(150, 520, 65, 75);
+        c.fillStyle = '#a64b3b';
+        c.fillRect(420, 400, 205, 125);
+        c.fillRect(545, 260, 70, 160);
+
+        // Stenmurar
+        c.strokeStyle = '#8b8d91';
+        c.lineWidth = 14;
+        WALL_SEGMENTS.forEach(w => {
+            c.beginPath();
+            c.moveTo(w.x1, w.y1);
+            c.lineTo(w.x2, w.y2);
+            c.stroke();
+        });
+
+        // Träbänkar vid nyckeln
+        c.fillStyle = '#6e472b';
+        c.fillRect(285, 785, 40, 10);
+        c.fillRect(285, 805, 40, 10);
+    }
+
+    /* =========================================
+       3. WEB AUDIO API (LJUDBANK)
+       ========================================= */
+    let audioCtx = null;
+    let soundOn = true;
+    let stepTimer = 0;
+
+    function ensureAudio() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playFootstep() {
+        if (!soundOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(110 + Math.random() * 25, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.05);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+    }
+
+    function playKeyChime() {
+        if (!soundOn || !audioCtx) return;
+        const notes = [587.33, 783.99, 1046.50, 1318.51];
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.09);
+            gain.gain.setValueAtTime(0.14, now + i * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.09);
+            osc.stop(now + i * 0.09 + 0.48);
+        });
+    }
+
+    function playVictoryFanfare() {
+        if (!soundOn || !audioCtx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.14;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.16, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.68);
+        });
+    }
+
+    /* =========================================
+       4. SPELSTATUS
+       ========================================= */
+    const player = {
+        x: START_POS.x,
+        y: START_POS.y,
+        vx: 0,
+        vy: 0,
+        facing: 1, // -1 vänster, 1 höger
+        walkPhase: 0
+    };
+
+    let hasKey = false;
+    let gameWon = false;
+    let globalTime = 0;
+
+    // Input
+    const keys = {};
+    let joyVec = { x: 0, y: 0 };
+
+    function updateHUD() {
+        const missionIcon = document.getElementById('mission-icon');
+        const missionText = document.getElementById('mission-text');
+        const keyBadge = document.getElementById('key-badge');
+        const keyIcon = document.getElementById('key-badge-icon');
+        const keyText = document.getElementById('key-badge-text');
+
+        if (hasKey) {
+            missionIcon.textContent = '🚪';
+            missionText.textContent = 'Gå till dörren 🚪';
+            keyBadge.className = 'hud-pill rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-300 border-amber-400/70';
+            keyIcon.className = '';
+            keyText.textContent = 'Nyckel hittad!';
+        } else {
+            missionIcon.textContent = '🔑';
+            missionText.textContent = 'Hitta nyckeln 🔑';
+            keyBadge.className = 'hud-pill rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-400';
+            keyIcon.className = 'opacity-40 grayscale';
+            keyText.textContent = 'Ingen nyckel';
+        }
+    }
+
+    function resetGame() {
+        player.x = START_POS.x;
+        player.y = START_POS.y;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        hasKey = false;
+        gameWon = false;
+        joyVec = { x: 0, y: 0 };
+        document.getElementById('win-modal').classList.add('hidden');
+        document.getElementById('win-modal').classList.remove('flex');
+        updateHUD();
+    }
+
+    /* =========================================
+       5. KOLLISIONSHANTERING
+       ========================================= */
+    function resolveCircleRect(cx, cy, r, rect) {
+        const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+        const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < r * r) {
+            const dist = Math.sqrt(distSq);
+            if (dist === 0) {
+                // Om centrum är inuti rektangeln, tryck ut till närmaste kant
+                const left = cx - rect.x;
+                const right = (rect.x + rect.w) - cx;
+                const top = cy - rect.y;
+                const bottom = (rect.y + rect.h) - cy;
+                const min = Math.min(left, right, top, bottom);
+                if (min === left) return { x: rect.x - r, y: cy };
+                if (min === right) return { x: rect.x + rect.w + r, y: cy };
+                if (min === top) return { x: cx, y: rect.y - r };
+                return { x: cx, y: rect.y + rect.h + r };
+            }
+            const overlap = r - dist;
+            return {
+                x: cx + (dx / dist) * overlap,
+                y: cy + (dy / dist) * overlap
+            };
+        }
+        return { x: cx, y: cy };
+    }
+
+    function resolveCircleSegment(cx, cy, r, seg) {
+        const totalR = r + seg.thickness / 2;
+        const vx = seg.x2 - seg.x1;
+        const vy = seg.y2 - seg.y1;
+        const lenSq = vx * vx + vy * vy || 1;
+        let t = ((cx - seg.x1) * vx + (cy - seg.y1) * vy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const closestX = seg.x1 + t * vx;
+        const closestY = seg.y1 + t * vy;
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < totalR * totalR) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const overlap = totalR - dist;
+            return {
+                x: cx + (dx / dist) * overlap,
+                y: cy + (dy / dist) * overlap
+            };
+        }
+        return { x: cx, y: cy };
+    }
+
+    function resolveAllCollisions() {
+        // Yttre gränser
+        player.x = Math.max(BOUNDS.minX + PLAYER_RADIUS, Math.min(BOUNDS.maxX - PLAYER_RADIUS, player.x));
+        player.y = Math.max(BOUNDS.minY + PLAYER_RADIUS, Math.min(BOUNDS.maxY - PLAYER_RADIUS, player.y));
+
+        // Två iterationer för stabilitet i hörn
+        for (let iter = 0; iter < 2; iter++) {
+            for (const rect of RECT_OBSTACLES) {
+                const res = resolveCircleRect(player.x, player.y, PLAYER_RADIUS, rect);
+                player.x = res.x;
+                player.y = res.y;
+            }
+            for (const seg of WALL_SEGMENTS) {
+                const res = resolveCircleSegment(player.x, player.y, PLAYER_RADIUS, seg);
+                player.x = res.x;
+                player.y = res.y;
+            }
+        }
+    }
+
+    /* =========================================
+       6. INPUT: TANGENTBORD & JOYSTICK
+       ========================================= */
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+            e.preventDefault();
+        }
+        ensureAudio();
+        keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+    });
+
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyActive = false;
+    let joyCenter = { x: 0, y: 0 };
+    const JOY_MAX_R = 40;
+
+    function handleJoyMove(clientX, clientY) {
+        const dx = clientX - joyCenter.x;
+        const dy = clientY - joyCenter.y;
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(dist, JOY_MAX_R);
+        const angle = Math.atan2(dy, dx);
+        const kx = Math.cos(angle) * clamped;
+        const ky = Math.sin(angle) * clamped;
+        joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+        joyVec.x = clamped / JOY_MAX_R * Math.cos(angle);
+        joyVec.y = clamped / JOY_MAX_R * Math.sin(angle);
+    }
+
+    joyZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ensureAudio();
+        joyActive = true;
+        const rect = joyZone.getBoundingClientRect();
+        joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        joyZone.setPointerCapture(e.pointerId);
+        handleJoyMove(e.clientX, e.clientY);
+    });
+
+    joyZone.addEventListener('pointermove', (e) => {
+        if (!joyActive) return;
+        e.preventDefault();
+        handleJoyMove(e.clientX, e.clientY);
+    });
+
+    function endJoy() {
+        joyActive = false;
+        joyVec = { x: 0, y: 0 };
+        joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyZone.addEventListener('pointerup', endJoy);
+    joyZone.addEventListener('pointercancel', endJoy);
+
+    /* =========================================
+       7. RITNING AV KARAKTÄR, NYCKEL & DÖRR
+       ========================================= */
+    function drawKey(x, y, distToPlayer) {
+        if (hasKey) return;
+        const pulse = 1 + Math.sin(globalTime * 5) * 0.14;
+        const inLight = distToPlayer < 165;
+        const hintAlpha = inLight ? 1 : (distToPlayer < 260 ? (1 - (distToPlayer - 165) / 95) * 0.35 : 0);
+        if (hintAlpha <= 0) return;
+
+        ctx.save();
+        ctx.translate(x, y + Math.sin(globalTime * 3.5) * 3);
+        ctx.globalAlpha = hintAlpha;
+        ctx.scale(pulse, pulse);
+
+        // Varmt guldskimmer
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+        glow.addColorStop(0, 'rgba(255, 220, 90, 0.85)');
+        glow.addColorStop(1, 'rgba(255, 190, 30, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Själva nyckeln
+        ctx.strokeStyle = '#ffd43b';
+        ctx.fillStyle = '#fcc419';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-8, 0, 7, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-1, 0);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(15, 7);
+        ctx.moveTo(9, 0);
+        ctx.lineTo(9, 5);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawDoorMarker(x, y, distToPlayer) {
+        const pulse = 1 + Math.sin(globalTime * 4) * 0.12;
+        const inLight = distToPlayer < 170;
+        const alpha = inLight ? 1 : (distToPlayer < 270 ? (1 - (distToPlayer - 170) / 100) * 0.4 : 0);
+        if (alpha <= 0) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.scale(pulse, pulse);
+
+        const glowColor = hasKey ? 'rgba(96, 200, 255, 0.8)' : 'rgba(130, 170, 255, 0.45)';
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+        glow.addColorStop(0, glowColor);
+        glow.addColorStop(1, 'rgba(60, 120, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Liten lysande dörr/portal-ring
+        ctx.strokeStyle = hasKey ? '#74c0fc' : '#a5d8ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hasKey ? '🚪' : '🔒', 0, 1);
+
+        ctx.restore();
+    }
+
+    function drawElfGnome() {
+        const bob = Math.sin(player.walkPhase) * 2.2;
+        ctx.save();
+        ctx.translate(player.x, player.y + bob);
+
+        // Skugga under tomten
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12 - bob, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.scale(player.facing, 1);
+
+        // Röd luva / kropp
+        ctx.fillStyle = '#c92a2a';
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(-10, 8);
+        ctx.lineTo(10, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vit skäggkrans / päls
+        ctx.fillStyle = '#f8f9fa';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 9, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ansikte
+        ctx.fillStyle = '#ffd8a8';
+        ctx.beginPath();
+        ctx.arc(2, -4, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Toppluva
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath();
+        ctx.moveTo(-7, -6);
+        ctx.quadraticCurveTo(-2, -24, -10, -21);
+        ctx.lineTo(8, -6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vit boll på luvan
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-10, -21, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lyktan som tomten bär
+        ctx.fillStyle = '#ffe066';
+        ctx.shadowColor = '#ffa94d';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(11, 1, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+    }
+
+    /* =========================================
+       8. FOG OF WAR & LYKTEFFEKT
+       ========================================= */
+    function renderFogOfWar() {
+        const flicker = Math.sin(globalTime * 11) * 4 + Math.cos(globalTime * 17) * 3;
+        const innerR = 62 + flicker * 0.4;
+        const outerR = 148 + flicker;
+
+        fogCtx.globalCompositeOperation = 'source-over';
+        fogCtx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+        // Kolsvart mörker över hela kartan
+        fogCtx.fillStyle = '#020308';
+        fogCtx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        // Skär ut en mjuk cirkel runt alvtomtens lykta
+        fogCtx.globalCompositeOperation = 'destination-out';
+        const lx = player.x + player.facing * 8;
+        const ly = player.y - 2;
+        const grad = fogCtx.createRadialGradient(lx, ly, innerR * 0.3, lx, ly, outerR);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.88)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        fogCtx.fillStyle = grad;
+        fogCtx.beginPath();
+        fogCtx.arc(lx, ly, outerR, 0, Math.PI * 2);
+        fogCtx.fill();
+
+        // Rita mörkermasken ovanpå spelplanen
+        ctx.drawImage(fogCanvas, 0, 0);
+
+        // Lägg till ett varmt gyllene sken från lyktan
+        const warmGrad = ctx.createRadialGradient(lx, ly, 4, lx, ly, outerR * 0.9);
+        warmGrad.addColorStop(0, 'rgba(255, 210, 110, 0.22)');
+        warmGrad.addColorStop(0.5, 'rgba(255, 170, 60, 0.08)');
+        warmGrad.addColorStop(1, 'rgba(255, 150, 30, 0)');
+        ctx.fillStyle = warmGrad;
+        ctx.beginPath();
+        ctx.arc(lx, ly, outerR * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    /* =========================================
+       9. SPEL-LOOP
+       ========================================= */
+    let lastTime = performance.now();
+
+    function update(dt) {
+        if (gameWon) return;
+
+        let ix = joyVec.x;
+        let iy = joyVec.y;
+
+        if (keys['arrowleft'] || keys['a']) ix -= 1;
+        if (keys['arrowright'] || keys['d']) ix += 1;
+        if (keys['arrowup'] || keys['w']) iy -= 1;
+        if (keys['arrowdown'] || keys['s']) iy += 1;
+
+        const mag = Math.hypot(ix, iy);
+        if (mag > 1) {
+            ix /= mag;
+            iy /= mag;
+        }
+
+        player.vx = ix * PLAYER_SPEED;
+        player.vy = iy * PLAYER_SPEED;
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+
+        if (Math.abs(ix) > 0.1) {
+            player.facing = ix > 0 ? 1 : -1;
+        }
+
+        resolveAllCollisions();
+
+        if (mag > 0.12) {
+            player.walkPhase += dt * 13;
+            stepTimer -= dt;
+            if (stepTimer <= 0) {
+                playFootstep();
+                stepTimer = 0.28;
+            }
+        } else {
+            player.walkPhase = 0;
+        }
+
+        // Kolla om nyckeln plockas upp
+        if (!hasKey) {
+            const dk = Math.hypot(player.x - KEY_POS.x, player.y - KEY_POS.y);
+            if (dk < PLAYER_RADIUS + KEY_POS.r) {
+                hasKey = true;
+                playKeyChime();
+                updateHUD();
+            }
+        } else {
+            // Kolla om tomten når dörren
+            const dd = Math.hypot(player.x - DOOR_POS.x, player.y - DOOR_POS.y);
+            if (dd < PLAYER_RADIUS + DOOR_POS.r) {
+                gameWon = true;
+                playVictoryFanfare();
+                const modal = document.getElementById('win-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+    }
+
+    function render() {
+        ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+        // 1. Bakgrundskarta
+        if (mapLoaded) {
+            ctx.drawImage(mapImg, 0, 0, WORLD_W, WORLD_H);
+        } else {
+            drawFallbackMap(ctx);
+        }
+
+        // 2. Blåaktig natt-ton över hela bilden
+        ctx.fillStyle = 'rgba(10, 20, 48, 0.56)';
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        // 3. Alvtomten
+        drawElfGnome();
+
+        // 4. Kolsvart mörker runt om med varmt lyktljus
+        renderFogOfWar();
+
+        // 5. Glittrande nyckel & dörr (syns inuti lyktljuset eller som svag hint nära)
+        const distKey = Math.hypot(player.x - KEY_POS.x, player.y - KEY_POS.y);
+        const distDoor = Math.hypot(player.x - DOOR_POS.x, player.y - DOOR_POS.y);
+        drawKey(KEY_POS.x, KEY_POS.y, distKey);
+        drawDoorMarker(DOOR_POS.x, DOOR_POS.y, distDoor);
+    }
+
+    function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        globalTime += dt;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+    }
+
+    // Knappar
+    document.getElementById('btn-replay').addEventListener('click', resetGame);
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+        ensureAudio();
+        soundOn = !soundOn;
+        e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    window.onload = function () {
+        updateHUD();
+        requestAnimationFrame(loop);
+    };
+})();
+</script>
+</body>
+</html>
