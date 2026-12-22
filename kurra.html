@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viktig viewport för mobil: förhindrar oönskad zoomning när man klickar snabbt -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kurragömma på Tomten</title>
+    <!-- Tailwind CSS för modern, responsiv design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Nunito för en lekfull och lättläst känsla -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            background: linear-gradient(135deg, #d8f3dc 0%, #b7e4c7 50%, #95d5b2 100%);
+        }
+
+        /* Behållaren för kartan som håller proportionerna */
+        .map-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+            border: 4px solid #ffffff;
+            background-color: #7cb342; /* Grön reservfärg om bilden laddas */
+        }
+
+        .map-image {
+            display: block;
+            width: 100%;
+            height: auto;
+            pointer-events: none; /* Så att man inte råkar dra bilden */
+        }
+
+        /* Klickbara gömställen */
+        .hiding-spot {
+            position: absolute;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: background-color 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            /* Osynliga som standard */
+            border: 2px solid transparent;
+            background-color: transparent;
+        }
+
+        /* När "Visa gömställen" är aktivt */
+        .show-hints .hiding-spot {
+            border: 2px dashed rgba(239, 68, 68, 0.85);
+            background-color: rgba(239, 68, 68, 0.18);
+        }
+
+        .hiding-spot:active {
+            transform: scale(0.92);
+        }
+
+        /* När man trycker fel */
+        .spot-miss {
+            animation: missFlash 0.6s ease-out;
+        }
+
+        @keyframes missFlash {
+            0% {
+                background-color: rgba(255, 255, 255, 0.65);
+                border-color: rgba(255, 255, 255, 0.9);
+                transform: scale(0.9);
+            }
+            100% {
+                background-color: transparent;
+                border-color: transparent;
+                transform: scale(1);
+            }
+        }
+
+        /* När man hittar en person */
+        .spot-found {
+            background-color: rgba(34, 197, 94, 0.35) !important;
+            border: 3px solid #16a34a !important;
+            box-shadow: 0 0 15px rgba(22, 163, 74, 0.6);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 20;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .found-badge {
+            background-color: #16a34a;
+            color: white;
+            font-size: clamp(0.6rem, 2.2vw, 0.85rem);
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+            border: 2px solid white;
+            pointer-events: none;
+        }
+
+        /* Toast-meddelande */
+        #toast {
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Vinst-modal */
+        #win-modal {
+            transition: opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start p-3 sm:p-5 text-slate-800">
+
+    <!-- Header med titel och statusbrickor -->
+    <header class="w-full max-w-[900px] bg-white/90 backdrop-blur-md rounded-2xl shadow-md p-3 sm:p-4 mb-3 sm:mb-4 border border-white">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-black text-emerald-800 leading-tight">
+                    🌿 Kurragömma på tomten
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">
+                    Tryck på bilden för att leta efter barnen!
+                </p>
+            </div>
+
+            <!-- Statusbrickor för Saga, Emilia och Sofia -->
+            <div class="flex flex-wrap gap-2" id="status-chips">
+                <!-- Genereras dynamiskt av JavaScript -->
+            </div>
+        </div>
+    </header>
+
+    <!-- Spelyta med kartan -->
+    <main class="w-full max-w-[900px] relative">
+        <div id="map-container" class="map-container">
+            <!-- Bilden karta.jpeg med fallback om den inte hittas direkt i förhandsvisningen -->
+            <img 
+                id="map-image" 
+                src="karta.jpeg" 
+                alt="Karta över tomten" 
+                class="map-image"
+                onerror="handleImageError(this)"
+            >
+            <!-- Klickbara gömställen läggs in här av JavaScript -->
+            <div id="hotspots-layer"></div>
+        </div>
+
+        <!-- Toast-meddelande för feedback när man trycker -->
+        <div 
+            id="toast" 
+            class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full font-extrabold text-white shadow-xl opacity-0 pointer-events-none scale-90 text-sm sm:text-base whitespace-nowrap"
+            role="status"
+            aria-live="polite"
+        >
+        </div>
+    </main>
+
+    <!-- Kontroller under kartan -->
+    <footer class="w-full max-w-[900px] flex flex-wrap items-center justify-center gap-3 mt-4 mb-6">
+        <button 
+            id="restart-btn" 
+            onclick="startNewGame()" 
+            class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold rounded-xl shadow-md transition flex items-center gap-2 text-sm sm:text-base"
+        >
+            🔄 Spela igen / Blanda om
+        </button>
+
+        <button 
+            id="hints-btn" 
+            onclick="toggleHints()" 
+            class="px-4 py-3 bg-white/90 hover:bg-white active:scale-95 text-slate-700 font-bold rounded-xl shadow-md border border-slate-200 transition flex items-center gap-2 text-xs sm:text-sm"
+        >
+            👁️ Visa gömställen (test)
+        </button>
+    </footer>
+
+    <!-- Vinst-ruta när alla 3 är hittade -->
+    <div id="win-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden opacity-0">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl border-4 border-emerald-400 transform transition-transform scale-95" id="win-modal-card">
+            <div class="text-5xl mb-3">🎉</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-emerald-800 mb-2">
+                Grattis! Du hittade alla!
+            </h2>
+            <p class="text-slate-600 font-semibold mb-6">
+                Du hittade Saga, Emilia och Sofia på <span id="attempts-count" class="font-black text-emerald-700">0</span> försök.
+            </p>
+            <button 
+                onclick="startNewGame()" 
+                class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black rounded-xl shadow-lg text-lg transition"
+            >
+                Spela igen!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Personerna som gömmer sig
+        const PLAYERS = ['Saga', 'Emilia', 'Sofia'];
+
+        // Exakta koordinater (procent) för de 14 gömställena
+        const HIDING_SPOTS = [
+            { id: 1, name: 'Bakom stora ladan/garaget', left: 32.5, top: 6.5, width: 6, height: 7.5 },
+            { id: 2, name: 'Högra hörnet på stora ladan', left: 41, top: 12, width: 6, height: 7.5 },
+            { id: 3, name: 'Vänster om stora ladan', left: 25, top: 18, width: 5.5, height: 7.5 },
+            { id: 4, name: 'Under trädet uppe till höger', left: 60, top: 6.5, width: 9.5, height: 11.5 },
+            { id: 5, name: 'Buskaget bakom bostadshuset', left: 40, top: 24, width: 6, height: 7.5 },
+            { id: 6, name: 'Träden till höger om huset', left: 55.5, top: 31.5, width: 6, height: 7.5 },
+            { id: 7, name: 'Innergården mellan husdelarna', left: 41.5, top: 36.5, width: 6, height: 7.5 },
+            { id: 8, name: 'Vänster om bruna uthuset', left: 17.5, top: 42, width: 6, height: 7.5 },
+            { id: 9, name: 'Vid/på bruna uthuset', left: 24.5, top: 40, width: 6, height: 7.5 },
+            { id: 10, name: 'Vid husets framsida/fönster', left: 43, top: 48.5, width: 6, height: 7.5 },
+            { id: 11, name: 'Busken nere till höger om huset', left: 60.5, top: 52, width: 6, height: 7.5 },
+            { id: 12, name: 'Vid lilla röda boden/lekstugan', left: 10.5, top: 57, width: 6, height: 7.5 },
+            { id: 13, name: 'Studsmattan', left: 19.5, top: 67.5, width: 6, height: 7.5 },
+            { id: 14, name: 'Vedhögen/pallarna längst ner', left: 24.5, top: 85.5, width: 6, height: 7.5 }
+        ];
+
+        // Spelstatus
+        let assignments = {}; // Mappar spot.id -> spelarnamn
+        let foundPlayers = new Set();
+        let attempts = 0;
+        let showHints = false;
+        let toastTimeout = null;
+
+        /**
+         * Fallback om bilden karta.jpeg inte hittas i aktuell mapp (t.ex. i en förhandsvisning)
+         */
+        function handleImageError(img) {
+            img.onerror = null; // Undvik evig loop
+            img.src = "https://placehold.co/1200x850/7cb342/ffffff?text=L%C3%A4gg+karta.jpeg+i+samma+mapp+som+denna+fil";
+        }
+
+        /**
+         * Blandar en array (Fisher-Yates)
+         */
+        function shuffle(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * Startar ett nytt spel och slumpar ut barnen på nya gömställen
+         */
+        function startNewGame() {
+            foundPlayers.clear();
+            assignments = {};
+            attempts = 0;
+
+            // Dölj vinst-modalen
+            const winModal = document.getElementById('win-modal');
+            winModal.classList.add('opacity-0');
+            setTimeout(() => winModal.classList.add('hidden'), 250);
+
+            // Slumpa 3 olika gömställen för Saga, Emilia och Sofia
+            const shuffledSpots = shuffle(HIDING_SPOTS);
+            PLAYERS.forEach((player, index) => {
+                assignments[shuffledSpots[index].id] = player;
+            });
+
+            renderStatusChips();
+            renderHotspots();
+            showToast('Nytt spel! Leta efter Saga, Emilia och Sofia.', 'info', 2200);
+        }
+
+        /**
+         * Renderar brickorna högst upp som visar vilka som är hittade
+         */
+        function renderStatusChips() {
+            const container = document.getElementById('status-chips');
+            container.innerHTML = '';
+
+            PLAYERS.forEach(player => {
+                const isFound = foundPlayers.has(player);
+                const chip = document.createElement('div');
+                chip.className = isFound
+                    ? 'px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm transition-all scale-105'
+                    : 'px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-slate-100 text-slate-500 border border-slate-200 transition-all';
+                chip.innerHTML = isFound ? `✅ ${player}` : `❔ ${player}`;
+                container.appendChild(chip);
+            });
+        }
+
+        /**
+         * Skapar de 14 klickbara områdena ovanpå kartan
+         */
+        function renderHotspots() {
+            const layer = document.getElementById('hotspots-layer');
+            layer.innerHTML = '';
+
+            HIDING_SPOTS.forEach(spot => {
+                const el = document.createElement('div');
+                el.className = 'hiding-spot';
+                el.style.left = `${spot.left}%`;
+                el.style.top = `${spot.top}%`;
+                el.style.width = `${spot.width}%`;
+                el.style.height = `${spot.height}%`;
+                el.setAttribute('aria-label', spot.name);
+                el.dataset.spotId = spot.id;
+
+                el.addEventListener('click', () => handleSpotClick(spot, el));
+                layer.appendChild(el);
+            });
+        }
+
+        /**
+         * Hanterar klick/tryck på ett gömställe
+         */
+        function handleSpotClick(spot, element) {
+            // Om alla redan är hittade, gör inget
+            if (foundPlayers.size === PLAYERS.length) return;
+
+            const hiddenPlayer = assignments[spot.id];
+
+            // Om personen redan är hittad på denna plats
+            if (hiddenPlayer && foundPlayers.has(hiddenPlayer)) {
+                showToast(`Du har redan hittat ${hiddenPlayer}!`, 'info', 1500);
+                return;
+            }
+
+            attempts++;
+
+            if (hiddenPlayer) {
+                // Träff!
+                foundPlayers.add(hiddenPlayer);
+                element.classList.add('spot-found');
+                element.innerHTML = `<span class="found-badge">✓ ${hiddenPlayer}</span>`;
+                renderStatusChips();
+
+                showToast(`Du har hittat ${hiddenPlayer}! 🎉`, 'success', 2400);
+
+                // Kontrollera vinst
+                if (foundPlayers.size === PLAYERS.length) {
+                    setTimeout(showWinModal, 700);
+                }
+            } else {
+                // Miss
+                element.classList.remove('spot-miss');
+                void element.offsetWidth; // Tvinga omstart av animation
+                element.classList.add('spot-miss');
+                showToast('Ingen här, leta vidare!', 'miss', 1300);
+            }
+        }
+
+        /**
+         * Visar en kort feedback-ruta (toast) längst ner på skärmen
+         */
+        function showToast(message, type = 'info', duration = 1800) {
+            const toast = document.getElementById('toast');
+            if (toastTimeout) clearTimeout(toastTimeout);
+
+            toast.textContent = message;
+            toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full font-extrabold text-white shadow-xl text-sm sm:text-base whitespace-nowrap transition-all ';
+
+            if (type === 'success') {
+                toast.classList.add('bg-emerald-600');
+            } else if (type === 'miss') {
+                toast.classList.add('bg-slate-700/90');
+            } else {
+                toast.classList.add('bg-sky-600');
+            }
+
+            // Visa
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'scale-90');
+                toast.classList.add('opacity-100', 'scale-100');
+            });
+
+            // Dölj efter duration
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'scale-100');
+                toast.classList.add('opacity-0', 'scale-90');
+            }, duration);
+        }
+
+        /**
+         * Visar vinst-rutan när alla tre barnen är hittade
+         */
+        function showWinModal() {
+            document.getElementById('attempts-count').textContent = attempts;
+            const winModal = document.getElementById('win-modal');
+            const card = document.getElementById('win-modal-card');
+            winModal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                winModal.classList.remove('opacity-0');
+                card.classList.remove('scale-95');
+                card.classList.add('scale-100');
+            });
+        }
+
+        /**
+         * Växlar synliga ramar runt alla 14 gömställen (test/fusk-läge)
+         */
+        function toggleHints() {
+            showHints = !showHints;
+            const mapContainer = document.getElementById('map-container');
+            const btn = document.getElementById('hints-btn');
+
+            if (showHints) {
+                mapContainer.classList.add('show-hints');
+                btn.innerHTML = '🙈 Dölj gömställen';
+                btn.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+            } else {
+                mapContainer.classList.remove('show-hints');
+                btn.innerHTML = '👁️ Visa gömställen (test)';
+                btn.classList.remove('bg-red-50', 'text-red-700', 'border-red-200');
+            }
+        }
+
+        // Starta spelet när sidan har laddats
+        window.onload = function() {
+            startNewGame();
+        };
+    </script>
+</body>
+</html>
